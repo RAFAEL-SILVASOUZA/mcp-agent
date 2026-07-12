@@ -13,18 +13,6 @@ from .agent.graph import create_agent_root
 from .agent.llm import get_llm_url
 from .tools import set_workspace
 
-mcp = FastMCP(
-    "local-agent",
-    instructions=(
-        "A local AI agent powered by LM Studio. "
-        "Use ask_local_agent to delegate tasks to the local LLM — "
-        "it can read/write files, search code, and run shell commands. "
-        "Always pass workspace_root: the absolute path of the project the agent should work in. "
-        "When session memory is enabled, also pass a UUID as session_id."
-    ),
-)
-
-
 def _session_memory_enabled() -> bool:
     value = os.environ.get("SESSION_MEMORY", "false").strip().lower()
     if value not in {"true", "false"}:
@@ -32,10 +20,34 @@ def _session_memory_enabled() -> bool:
     return value == "true"
 
 
+# SESSION_MEMORY is fixed for the lifetime of the server process, so the
+# instructions and tool description can state the actual requirement instead
+# of a conditional the calling agent has no way to resolve.
+SESSION_MEMORY_ENABLED = _session_memory_enabled()
+
+_INSTRUCTIONS = (
+    "A local AI agent powered by LM Studio. "
+    "Use ask_local_agent to delegate tasks to the local LLM — "
+    "it can read/write files, search code, and run shell commands. "
+    "Always pass workspace_root: the absolute path of the project the agent should work in. "
+) + (
+    "Session memory is ENABLED on this server: every ask_local_agent call MUST "
+    "include session_id. Generate a UUID v4 yourself for a new conversation and "
+    "reuse the same value on follow-up calls so the agent keeps its context."
+    if SESSION_MEMORY_ENABLED
+    else "Session memory is disabled on this server: omit session_id."
+)
+
+mcp = FastMCP("local-agent", instructions=_INSTRUCTIONS)
+
+
 def _validate_session_id(session_id: str | None) -> str:
     value = (session_id or "").strip()
     if not value:
-        raise ValueError("session_id is required when SESSION_MEMORY=true.")
+        raise ValueError(
+            "session_id is required: session memory is enabled on this server. "
+            "Generate a UUID v4 and reuse it on follow-up calls in this conversation."
+        )
     try:
         parsed = UUID(value)
     except ValueError as exc:
@@ -44,19 +56,20 @@ def _validate_session_id(session_id: str | None) -> str:
 
 
 def _checkpoint_path() -> Path:
-    configured = os.environ.get("SESSION_MEMORY_DB", "mcp_agent_checkpoints.sqlite3")
+    configured = os.environ.get("SESSION_MEMORY_DB", "__db__//mcp_agent_checkpoints.sqlite3")
     path = Path(configured).expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
-@mcp.tool()
-def ask_local_agent(
-    task: str,
-    workspace_root: str,
-    session_id: str | None = None,
-) -> str:
-    """
+_SESSION_ID_DOC = (
+    "REQUIRED (session memory is enabled on this server). Generate a UUID v4\n"
+    "            for a new conversation and reuse the same value on follow-up calls."
+    if SESSION_MEMORY_ENABLED
+    else "Not used — session memory is disabled on this server. Omit it."
+)
+
+_TOOL_DESCRIPTION = f"""
     Delegate a task to the local AI agent (runs on LM Studio, zero cloud tokens).
 
     The agent can:
@@ -68,20 +81,27 @@ def ask_local_agent(
     Args:
         task: Describe what you need done. Be specific — include file paths if relevant.
         workspace_root: Absolute path of the project directory the agent should work in. Required.
-        session_id: UUID that identifies the conversation. Required only when
-            SESSION_MEMORY=true.
+        session_id: {_SESSION_ID_DOC}
 
     Returns:
         The agent's response after completing the task.
     """
+
+
+@mcp.tool(description=_TOOL_DESCRIPTION)
+def ask_local_agent(
+    task: str,
+    workspace_root: str,
+    session_id: str | None = None,
+) -> str:
     workspace = (workspace_root or "").strip()
     if not workspace:
         return (
             "Error: workspace_root is required. Pass the absolute path of the "
             "project directory the agent should work in."
         )
+    memory_enabled = SESSION_MEMORY_ENABLED
     try:
-        memory_enabled = _session_memory_enabled()
         normalized_session_id = (
             _validate_session_id(session_id) if memory_enabled else None
         )
