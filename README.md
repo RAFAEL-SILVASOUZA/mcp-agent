@@ -81,12 +81,14 @@ Verificar: `claude mcp list` &nbsp;·&nbsp; Remover: `claude mcp remove local-ag
 | Variável | Obrigatória | Descrição | Padrão |
 |---|---|---|---|
 | `PYTHONPATH` | sim | Caminho absoluto para `src` do repositório clonado | — |
-| `LOCAL_LLM_URL` | não | URL base do servidor LLM local (API OpenAI) | `http://localhost:1234/v1` |
+| `LOCAL_LLM_URL` | não | URL base do servidor LLM local (API OpenAI) | `http://192.168.18.223:1234/v1` — defina a sua |
 | `LOCAL_LLM_API_KEY` | não | API key (qualquer valor não-vazio) | `local` |
 | `LOCAL_LLM_MODEL` | não | Nome exato do modelo carregado no servidor | `local-model` |
-| `AGENT_MAX_ITERATIONS` | não | Limite de iterações do agente por chamada | `10` |
-| `SESSION_MEMORY` | nao | Ativa memoria persistente em SQLite (`true` ou `false`) | `false` |
-| `SESSION_MEMORY_DB` | nao | Caminho do arquivo SQLite de checkpoints | `mcp_agent_checkpoints.sqlite3` |
+| `AGENT_MAX_ITERATIONS` | não | Limite de iterações do agente por chamada (recursion limit do LangGraph = 3× esse valor) | `10` |
+| `LLM_REQUEST_TIMEOUT` | não | Timeout (s) de **uma** requisição ao LLM local | `300` |
+| `LLM_TIMEOUT` | não | Timeout (s) da execução **inteira** do agente (várias requisições + tools); deve ser bem maior que `LLM_REQUEST_TIMEOUT` | `900` |
+| `SESSION_MEMORY` | não | Ativa memória persistente em SQLite (`true` ou `false`; qualquer outro valor derruba o servidor no boot) | `false` |
+| `SESSION_MEMORY_DB` | não | Caminho do arquivo SQLite de checkpoints (o diretório pai é criado automaticamente) | `__db__/mcp_agent_checkpoints.sqlite3`, relativo ao diretório de trabalho do servidor |
 
 > O diretório de trabalho **não** é mais variável de ambiente — vem por chamada, no parâmetro `workspace_root` da tool.
 
@@ -98,14 +100,29 @@ Verificar: `claude mcp list` &nbsp;·&nbsp; Remover: `claude mcp remove local-ag
 |---|---|---|---|
 | `task` | `string` | sim | Tarefa a executar. Seja específico — inclua caminhos e formato esperado. |
 | `workspace_root` | `string` | sim | Caminho absoluto do projeto onde o agente deve trabalhar. |
-| `session_id` | `string` | quando a memoria estiver ativa | UUID da sessao; reutilize o mesmo valor para continuar a conversa. |
+| `session_id` | `string` | quando a memória estiver ativa | UUID v4 da sessão; reutilize o mesmo valor para continuar a conversa. |
 
-Quando `SESSION_MEMORY=true`, o agente persiste checkpoints do LangGraph no
-SQLite e todas as chamadas precisam informar um `session_id` valido. Quando a
-variavel esta ausente ou vale `false`, o comportamento permanece sem memoria e
-`session_id` pode ser omitido.
+### Memória de sessão
+
+Quando `SESSION_MEMORY=true`, o agente persiste checkpoints do LangGraph em
+SQLite (caminho em `SESSION_MEMORY_DB`) e **toda** chamada precisa informar um
+`session_id` — obrigatoriamente um UUID válido; a descrição da tool e as
+instruções do servidor já anunciam isso ao agente cliente. Quando a variável
+está ausente ou vale `false`, o comportamento permanece sem memória e
+`session_id` é ignorado.
 
 O agente local tem acesso a: `read_file`, `create_file`, `edit_file`, `list_files`, `grep`, `run_shell`.
+
+### Erros e timeouts
+
+A tool nunca lança exceção para o cliente MCP — devolve uma string de erro:
+
+- **Timeout global** (`LLM_TIMEOUT`, padrão 900 s): a execução é abortada com
+  mensagem indicando a URL do LLM a verificar.
+- **Limite de iterações** (`AGENT_MAX_ITERATIONS`): a resposta sugere estreitar
+  a tarefa ou aumentar o limite.
+- **Falha de conexão/timeout de uma requisição**: a mensagem sugere conferir se
+  o servidor LLM está acessível e, para gerações longas, dividir a tarefa.
 
 ### Exemplo de uso no chat
 

@@ -12,7 +12,6 @@
         "LOCAL_LLM_URL": "http://192.168.18.223:1234/v1",
         "LOCAL_LLM_API_KEY": "local",
         "LOCAL_LLM_MODEL": "local-model",
-        "WORKSPACE_ROOT": "C:\\Projetos\\mcp-agent",
         "AGENT_MAX_ITERATIONS": "100",
         "LLM_REQUEST_TIMEOUT": "300",
         "LLM_TIMEOUT": "900",

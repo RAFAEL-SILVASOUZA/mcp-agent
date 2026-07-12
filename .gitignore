@@ -1,4 +1,5 @@
 __pycache__
+__db__/
 mcp_agent_checkpoints.sqlite3
 mcp_agent_checkpoints.sqlite3-shm
 mcp_agent_checkpoints.sqlite3-wal

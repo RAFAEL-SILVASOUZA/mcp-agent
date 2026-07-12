@@ -12,4 +12,4 @@ Este ambiente tem a tool **`ask_local_agent`** (MCP server `local-agent`) — um
 
 **Sempre confira** os fatos críticos da resposta do agente local — nomes de arquivo, caminhos, código citado — antes de agir. LLMs locais alucinam mais que o modelo principal.
 
-Manual detalhado, gatilhos e exemplos: skill `use-local-agent`.
+Manual detalhado, gatilhos e exemplos: skill `local-agent-orchestrator` (modo orquestrador: toda manipulação de arquivos delegada ao agente local, com auditoria).
