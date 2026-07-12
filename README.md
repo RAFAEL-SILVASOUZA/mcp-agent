@@ -34,7 +34,8 @@ Adicione o servidor à configuração MCP do seu agente. O bloco é sempre o mes
         "LOCAL_LLM_URL": "http://localhost:1234/v1",
         "LOCAL_LLM_API_KEY": "local",
         "LOCAL_LLM_MODEL": "nome-do-modelo",
-        "AGENT_MAX_ITERATIONS": "10"
+        "AGENT_MAX_ITERATIONS": "10",
+        "SESSION_MEMORY": "false"
       }
     }
   }
@@ -84,6 +85,8 @@ Verificar: `claude mcp list` &nbsp;·&nbsp; Remover: `claude mcp remove local-ag
 | `LOCAL_LLM_API_KEY` | não | API key (qualquer valor não-vazio) | `local` |
 | `LOCAL_LLM_MODEL` | não | Nome exato do modelo carregado no servidor | `local-model` |
 | `AGENT_MAX_ITERATIONS` | não | Limite de iterações do agente por chamada | `10` |
+| `SESSION_MEMORY` | nao | Ativa memoria persistente em SQLite (`true` ou `false`) | `false` |
+| `SESSION_MEMORY_DB` | nao | Caminho do arquivo SQLite de checkpoints | `mcp_agent_checkpoints.sqlite3` |
 
 > O diretório de trabalho **não** é mais variável de ambiente — vem por chamada, no parâmetro `workspace_root` da tool.
 
@@ -95,6 +98,12 @@ Verificar: `claude mcp list` &nbsp;·&nbsp; Remover: `claude mcp remove local-ag
 |---|---|---|---|
 | `task` | `string` | sim | Tarefa a executar. Seja específico — inclua caminhos e formato esperado. |
 | `workspace_root` | `string` | sim | Caminho absoluto do projeto onde o agente deve trabalhar. |
+| `session_id` | `string` | quando a memoria estiver ativa | UUID da sessao; reutilize o mesmo valor para continuar a conversa. |
+
+Quando `SESSION_MEMORY=true`, o agente persiste checkpoints do LangGraph no
+SQLite e todas as chamadas precisam informar um `session_id` valido. Quando a
+variavel esta ausente ou vale `false`, o comportamento permanece sem memoria e
+`session_id` pode ser omitido.
 
 O agente local tem acesso a: `read_file`, `create_file`, `edit_file`, `list_files`, `grep`, `run_shell`.
 

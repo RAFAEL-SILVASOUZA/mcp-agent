@@ -1,8 +1,12 @@
 import os
 import threading
+from contextlib import nullcontext
+from pathlib import Path
+from uuid import UUID
 
 from langchain_core.messages import HumanMessage
 from langgraph.errors import GraphRecursionError
+from langgraph.checkpoint.sqlite import SqliteSaver
 from mcp.server.fastmcp import FastMCP
 
 from .agent.graph import create_agent_root
@@ -15,13 +19,43 @@ mcp = FastMCP(
         "A local AI agent powered by LM Studio. "
         "Use ask_local_agent to delegate tasks to the local LLM — "
         "it can read/write files, search code, and run shell commands. "
-        "Always pass workspace_root: the absolute path of the project the agent should work in."
+        "Always pass workspace_root: the absolute path of the project the agent should work in. "
+        "When session memory is enabled, also pass a UUID as session_id."
     ),
 )
 
 
+def _session_memory_enabled() -> bool:
+    value = os.environ.get("SESSION_MEMORY", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("SESSION_MEMORY must be 'true' or 'false'.")
+    return value == "true"
+
+
+def _validate_session_id(session_id: str | None) -> str:
+    value = (session_id or "").strip()
+    if not value:
+        raise ValueError("session_id is required when SESSION_MEMORY=true.")
+    try:
+        parsed = UUID(value)
+    except ValueError as exc:
+        raise ValueError("session_id must be a valid UUID.") from exc
+    return str(parsed)
+
+
+def _checkpoint_path() -> Path:
+    configured = os.environ.get("SESSION_MEMORY_DB", "mcp_agent_checkpoints.sqlite3")
+    path = Path(configured).expanduser().resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 @mcp.tool()
-def ask_local_agent(task: str, workspace_root: str) -> str:
+def ask_local_agent(
+    task: str,
+    workspace_root: str,
+    session_id: str | None = None,
+) -> str:
     """
     Delegate a task to the local AI agent (runs on LM Studio, zero cloud tokens).
 
@@ -34,6 +68,8 @@ def ask_local_agent(task: str, workspace_root: str) -> str:
     Args:
         task: Describe what you need done. Be specific — include file paths if relevant.
         workspace_root: Absolute path of the project directory the agent should work in. Required.
+        session_id: UUID that identifies the conversation. Required only when
+            SESSION_MEMORY=true.
 
     Returns:
         The agent's response after completing the task.
@@ -44,15 +80,18 @@ def ask_local_agent(task: str, workspace_root: str) -> str:
             "Error: workspace_root is required. Pass the absolute path of the "
             "project directory the agent should work in."
         )
+    try:
+        memory_enabled = _session_memory_enabled()
+        normalized_session_id = (
+            _validate_session_id(session_id) if memory_enabled else None
+        )
+    except ValueError as e:
+        return f"Error: {e}"
+
     max_iter = int(os.environ.get("AGENT_MAX_ITERATIONS", "10"))
     # Ceiling for the WHOLE agent run (several LLM round-trips + tool calls).
     # Must be comfortably larger than LLM_REQUEST_TIMEOUT (one round-trip).
     llm_timeout = int(os.environ.get("LLM_TIMEOUT", "900"))
-
-    try:
-        agent = create_agent_root(workspace)
-    except Exception as e:
-        return f"Local agent failed to start: {type(e).__name__}: {e}"
 
     # langgraph invoke has no native timeout — run it in a daemon thread and
     # join with a timeout. Never use a `with ThreadPoolExecutor` here: leaving
@@ -65,10 +104,22 @@ def ask_local_agent(task: str, workspace_root: str) -> str:
         # thread so the filesystem/shell tools resolve against the right root.
         set_workspace(workspace)
         try:
-            outcome["result"] = agent.invoke(
-                {"messages": [HumanMessage(content=task)]},
-                config={"recursion_limit": max_iter * 3},
+            saver_context = (
+                SqliteSaver.from_conn_string(str(_checkpoint_path()))
+                if memory_enabled
+                else nullcontext(None)
             )
+            with saver_context as checkpointer:
+                agent = create_agent_root(workspace, checkpointer=checkpointer)
+                config = {"recursion_limit": max_iter * 3}
+                if normalized_session_id is not None:
+                    config["configurable"] = {
+                        "thread_id": normalized_session_id,
+                    }
+                outcome["result"] = agent.invoke(
+                    {"messages": [HumanMessage(content=task)]},
+                    config=config,
+                )
         except BaseException as e:
             outcome["error"] = e
 

@@ -8,7 +8,7 @@ from ..tools.shell_tools import run_shell
 ALL_TOOLS = [read_file, create_file, edit_file, list_files, grep, run_shell]
 
 
-def create_agent_root(workspace_root: str):
+def create_agent_root(workspace_root: str, checkpointer=None):
     llm = get_llm()
     system_prompt = (
         f"You are a precise assistant for code exploration and editing, with "
@@ -33,4 +33,9 @@ def create_agent_root(workspace_root: str):
         f"- When finished, give a clear summary of what you did or found."
     )
     # langgraph >=1.0 uses `prompt` (replaces deprecated `state_modifier`)
-    return create_agent(llm, ALL_TOOLS, system_prompt=system_prompt)
+    return create_agent(
+        llm,
+        ALL_TOOLS,
+        system_prompt=system_prompt,
+        checkpointer=checkpointer,
+    )
