@@ -13,9 +13,21 @@ MCP server que expõe um agente LangGraph com LLM local como ferramenta para out
 git clone <repo> C:\Projetos\mcp-agent
 ```
 
-Só isso. As dependências são instaladas automaticamente na primeira vez que o servidor MCP é iniciado — não há `pip install` manual nem `.venv` a criar.
+Só isso. As dependências são instaladas automaticamente na primeira vez que o servidor MCP é iniciado — não há `pip install` manual nem `.venv` a criar. Não existe `requirements.txt`: as dependências ficam declaradas no `pyproject.toml`, e é de lá que o bootstrap as lê.
 
 > **Primeira inicialização demora** (uns 30-60 s) enquanto o `pip install` roda em segundo plano. Se o cliente MCP reclamar de timeout, reinicie o servidor — as dependências já estarão prontas no segundo boot.
+
+### Instalação manual (opcional)
+
+O bootstrap automático só roda quando o servidor é iniciado com `python -m mcp_agent`. Se você preferir instalar as dependências você mesmo (por exemplo, para usar uma `.venv` dedicada e iniciar com `-m mcp_agent.server`, que não faz bootstrap):
+
+```powershell
+cd C:\Projetos\mcp-agent
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e .
+```
+
+O `pip install -e .` lê as dependências do `pyproject.toml`. Depois, aponte o `command` da configuração MCP para `.venv\Scripts\python.exe`.
 
 ---
 
