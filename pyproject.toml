@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-agent"
+version = "0.1.0"
+description = "MCP server exposing a LangGraph agent powered by local LLM (LM Studio / llama.cpp)"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]>=1.9.0",
+    "langchain>=0.3.0",
+    "langchain-openai>=0.3.0",
+    "langgraph>=0.2.0",
+]
+
+[project.scripts]
+mcp-agent = "mcp_agent.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_agent"]
