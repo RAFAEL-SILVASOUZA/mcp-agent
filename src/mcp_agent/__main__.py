@@ -24,6 +24,7 @@ _FALLBACK_DEPS = [
     "langchain>=0.3.0",
     "langchain-openai>=0.3.0",
     "langgraph>=0.2.0",
+    "langgraph-checkpoint-sqlite>=2.0.0",
 ]
 
 
