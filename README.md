@@ -123,7 +123,9 @@ instruções do servidor já anunciam isso ao agente cliente. Quando a variável
 está ausente ou vale `false`, o comportamento permanece sem memória e
 `session_id` é ignorado.
 
-O agente local tem acesso a: `read_file`, `create_file`, `edit_file`, `list_files`, `grep`, `run_shell`.
+O agente local tem acesso a: `read_file`, `create_file`, `edit_file`, `list_files`, `grep`, `run_shell`, `check_syntax`.
+
+`check_syntax` verifica erros de sintaxe em arquivos `.py`, `.json` e `.toml` usando os parsers nativos da stdlib Python (`ast`, `json`, `tomllib`). Aceita um arquivo ou diretório (recursivo) e retorna diagnósticos com linha, coluna e o código ofensor.
 
 ### Erros e timeouts
 

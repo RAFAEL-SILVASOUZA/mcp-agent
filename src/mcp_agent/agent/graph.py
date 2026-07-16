@@ -4,8 +4,9 @@ from .llm import get_llm
 from ..tools.fs_tools import read_file, create_file, edit_file, list_files
 from ..tools.grep_tools import grep
 from ..tools.shell_tools import run_shell
+from ..tools.diagnostics_tools import check_syntax
 
-ALL_TOOLS = [read_file, create_file, edit_file, list_files, grep, run_shell]
+ALL_TOOLS = [read_file, create_file, edit_file, list_files, grep, run_shell, check_syntax]
 
 
 def create_agent_root(workspace_root: str, checkpointer=None):
@@ -36,6 +37,8 @@ def create_agent_root(workspace_root: str, checkpointer=None):
         f"message and what you attempted. Do not retry or guess at alternatives — "
         f"your orchestrator will decide the next step.\n"
         f"- Be thorough and complete, yet factual and free of filler.\n"
+        f"- After creating or editing a file, run check_syntax on it and fix any "
+        f"errors before finishing.\n"
         f"- When finished, give a clear summary of what you did or found."
     )
     # langgraph >=1.0 uses `prompt` (replaces deprecated `state_modifier`)
