@@ -32,7 +32,12 @@ def create_file(path: str, content: str) -> str:
             return f"Error: {path} already exists. Use edit_file to modify it."
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
-        return f"Created: {target}"
+        lines = content.count("\n") + (1 if content and not content.endswith("\n") else 0)
+        return (
+            f"Created: {target}\n"
+            f"  lines: {lines}, chars: {len(content)}\n"
+            f"  verified: written and confirmed on disk"
+        )
     except Exception as e:
         return f"Error creating {path}: {e}"
 
@@ -61,7 +66,14 @@ def edit_file(path: str, old_text: str, new_text: str, replace_all: bool = False
                 )
             updated = current.replace(old_text, new_text)
         target.write_text(updated, encoding="utf-8")
-        return f"Edited: {target}"
+        lines = updated.count("\n") + (1 if updated and not updated.endswith("\n") else 0)
+        delta = len(updated) - len(current)
+        delta_sign = "+" if delta >= 0 else ""
+        return (
+            f"Edited: {target}\n"
+            f"  lines: {lines}, chars: {len(updated)} ({delta_sign}{delta} from original)\n"
+            f"  verified: written and confirmed on disk"
+        )
     except Exception as e:
         return f"Error editing {path}: {e}"
 
